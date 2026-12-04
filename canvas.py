@@ -101,13 +101,32 @@ def listTeamMembersByGroup():
                 print(f"Members: {cnt}")
         grpType = input("(1) Solo, (A) All, (U) Unassigned: ")
 
+# traverse from the categories in a course to the groups to the members
+def listMembers(group, grpType):
+    print(f"{group["name"]} # in Group: {group["members_count"]} ")
+    members = getGroupMembers(group["id"])
+    studentIds = [student["id"] for student in members]
+    for member in members:
+        showStudent(member["id"], member["name"])
+
+    if len(members) == 1 and grpType == "1":
+        if input("Email single person teams (y/n)?: ") == "y":
+            sendMessage(courseId, studentIds, "You are currently the only member of the team",
+                                "Please identify a team that has others enrolled already that works for your schedule and add your name to the group")
+    elif grpType == "a" and input("Email Team?: ") == "y":
+        subject = input("Subject: ")
+        body    = input("What do you want to say?: ")
+        sendMessage(courseId, studentIds, subject, body)
+
+    return len(members)
+
 def getCourseId():
     return courseId
 
 def studentSearch():
     studentList = getStudentList()
 
-    notifyNonParticipating =  input("Email Non Participating?(y/n): ") == "y"
+    notifyNonParticipating = input("Email Non Participating?(y/n): ") == "y"
 
     emailTZ = 'n'
     group = ""
@@ -181,51 +200,48 @@ def searchStudentByName():
     studentList = getStudentList()
 
     name = input("Enter First or Last Name: ")
-    students = [s for s in studentList if name.lower() in s["name"].lower()]
+    while len(name) > 0:
+        students = [s for s in studentList if name.lower() in s["name"].lower()]
 
-    for student in students:
+        for student in students:
+            studentId = student["id"]
+            submissions = getSubmissions(courseId).get(studentId, [])
+            _, submissions = sortByAttr(submissions, "title")
 
-        studentSubmissions = getSubmissions(courseId).get(student["id"], [])
-        _, studentSubmissions = sortByAttr(studentSubmissions, "title")
+            print(f"{student["first"]} {student["last"]}\nEmail:\t\t{student["email"]}\nGroup:\t\t{student["group"]}\n"
+                    f"Time Zone:\t{student["tz"]}\nLast Login:\t{student["login"]}\nID:\t\t{student["id"]}\n"
+                    f"Score:\t\t{student["score"]}\nGrade:\t\t{student["grade"]}\nTime Active:\t{student["activityTime"]}")
 
-        missed         = [s for s in studentSubmissions if     s["missed"] and datetime.fromisoformat(s["lock_at"]) < datetime.now(timezone.utc)]
-        submitted      = [s for s in studentSubmissions if not s["missed"]]
-        print(f"{student["first"]} {student["last"]}\nEmail:\t\t{student["email"]}\nGroup:\t\t{student["group"]}\n"
-                f"Time Zone:\t{student["tz"]}\nLast Login:\t{student["login"]}\nID:\t\t{student["id"]}\n"
-                f"Score:\t\t{student["score"]}\nGrade:\t\t{student["grade"]}\nTime Active:\t{student["activityTime"]}")
-        for overrides in _overrides.values():          # list of overrides
-            for ovr in overrides:                 # each override object
-                if student["id"] in (ovr.get("studentIds") or []):
-                    print(f"        {x.fgYellow}{_assignmentsById.get(ovr.get("assignmentId"), {}).get("title")}  {ovr["dueAt"]} {ovr["lockAt"]}{x.reset}")
-        if( len(missed) > 0):
+            print(f"    {'Assignment Title':^55} {'Lock At':10}  {'Submitted':^10} { 'Score':^10}")
+
+            missed = False
+            for s in submissions:
+                overrirde = False
+                if _overrides.get(s["assignmentId"]) is not None:
+                    for ovr in _overrides.get(s["assignmentId"]):
+                        if studentId in ovr.get("studentIds", []):
+                            overrirde = True
+                            break
+
+                if overrirde:
+                    print(f"  O {x.fgBBlue}{  s["title"]:55} {s["lockAt"]:10} *{s["submittedAt"]:10}{x.reset} {s["score"]} / {s["points"]}")
+                elif s["missing"] == True:
+                    missed = True
+                    print(f"M   {x.fgBRed}{   s["title"]:55} {s["lockAt"]:10}  {             " ":10}{x.reset} {s["score"]} / {s["points"]}")
+                elif s["missing"] != True:
+                    print(f" S  {x.fgBYellow}{s["title"]:55} {        " ":10} *{s["submittedAt"]:10}{x.reset} {s["score"]} / {s["points"]}")
+
+        if missed == True:
             # ask to advance due datetime
-            newLockAt  = input("New Due Date (MM-DD) or Enter to skip: ")
+            newLockAt  = input(f"New Due Date (MM-DD) or Enter to skip: ")
 
             if len(newLockAt) != 0:
                 # // for each missed assignment call extendDueDates
-                for ovr in missed:
-                    # // if assignment Due Date is passed and student is missing it, then extend the due date for that student
-                    if datetime.fromisoformat(ovr["lock_at"]) < datetime.now(timezone.utc):
-                        extendDueDates(student["id"], ovr["assignmentId"], _assignmentsById.get(ovr["assignmentId"]).get("dueDate"), newLockAt)
-                for ovr in _overrides.values():          # list of overrides
-                    if student["id"] in ovr.get("studentIds", []):
-                        print(f"    {x.fgGreen}{ovr.get("title")}  {ovr["dueAt"]} {ovr["lockAt"]}{x.reset}")
-        if not missed:
-            print(f"None Missing")
-        else:
-            # // if there are missed assignments show the current due dates and ask if they want to extend them
-            for ovr in missed:
-                if (ovr.get("assignmentId") in _overrides.keys()):          # list of overrides
-                    overs = _overrides.get(ovr.get("assignmentId"), [])                 # each override object
-                    for ovr in overs:
-                        if student["id"] in ovr.get("studentIds", []):
-                            print(f"Ovr/Mis {x.fgBBlue}{ovr.get("title")}  {ovr["dueAt"]} {ovr["lockAt"]}{x.reset}")
-                else:
-                    print(f"Missed  {x.fgBGreen}{ovr.get("title")}  {_assignmentsById.get(ovr.get("assignmentId")).get("dueDate")}  {_assignmentsById.get(ovr.get("assignmentId")).get("lockDate")}{x.reset}")
-        print("\n".join(f"        {a["title"]}\t{a["grade"]}/{a["points"]}\t{a["submittedAt"]}"
-            for a in submitted) if submitted else "")
+                for s in submissions:
+                    if s["missing"] == True and datetime.fromisoformat(s["lock_at"]) < datetime.now(timezone.utc):
+                        extendDueDates(student["id"], ovr["assignmentId"], _assignmentsById.get(ovr.get("assignmentId")).get("dueDate"), newLockAt)
 
-    return students
+        name = input("Enter First or Last Name: ")
 
 def getStudents(courseId):
     global _studentList
@@ -279,7 +295,7 @@ def showAssignmentDates():
             if exten == "y" and assignment["hasOverrides"]:
                 for overRide in _overrides.get(assignment["id"], []):
                     for student in overRide["studentIds"]:
-                        print(f"{x.fgBBlue}    { _studentsById.get(student).get("name"):<51} {overRide['dueAt'] }     {overRide['lockAt']}  {overRide['id']}  {overRide['assignmentId']}{x.reset}")
+                        print(f"{x.fgBBlue}    { _studentsById.get(student).get("name"):<51} {overRide['dueAt'] }     {overRide['lockAt']}  {overRide['id']}{x.reset}")     #    {overRide['assignmentId']}
 
         deleteId = input("Enter Override Id to delete: ")
         deleteId = int(deleteId) if deleteId.isdigit() else 0
@@ -333,7 +349,7 @@ def getStudentGroups(courseId):
     studentsById = getStudents(courseId)
 
     if courseId not in _categories:
-        _categories = getCanvasData(f"/courses/{courseId}/group_categories", {}, "categories", "groups")
+        _categories = getCanvasData(f"/courses/{courseId}/group_categories", {}, "categories", "groups", False)
 
         for category in _categories:
             if category["name"] == "Who is Here":
@@ -465,25 +481,6 @@ def getCourseActivity(courseId):
         _enrollments = tmp
     return _enrollments
 
-# traverse from the categories in a course to the groups to the members
-def listMembers(group, grpType):
-    print(f"{group["name"]} # in Group: {group["members_count"]} ")
-    members = getGroupMembers(group["id"])
-    studentIds = [student["id"] for student in members]
-    for member in members:
-        showStudent(member["id"], member["name"])
-
-    if len(members) == 1 and grpType == "1":
-        if input("Email single person teams (y/n)?: ") == "y":
-            sendMessage(courseId, studentIds, "You are currently the only member of the team",
-                                "Please identify a team that has others enrolled already that works for your schedule and add your name to the group")
-    elif grpType == "a" and input("Email Team?: ") == "y":
-        subject = input("Subject: ")
-        body    = input("What do you want to say?: ")
-        sendMessage(courseId, studentIds, subject, body)
-
-    return len(members)
-
 # Get all groups within the specified group category
 def getGroups(catId):
     global _groups
@@ -499,14 +496,14 @@ def extendDueDates(studentId="", assignmentId="", dueAt="", newLockAt=""):
         "assignment_override[due_at]"   : f"2026-{dueAt}T23:59:00Z",
         "assignment_override[lock_at]"  : f"2026-{newLockAt}T23:59:00Z",
         "assignment_override[title]"    : f"Extension for student {studentId}",
-        "assignment_override[until_at]" : f"2026-{newLockAt}T23:59:00Z"
+        "assignment_override[until_at]" : f"2026-{newLockAt}T23:59:00Z",
+        "assignment_override[title]"    : _studentsById[studentId]['name']
     }
     response = requests.post(f"{canvasURL}/courses/{courseId}/assignments/{assignmentId}/overrides", headers=headers, data=data)
-    print(response.status_code)
+    print(f"Response: {response.status_code} - {response.content}")
     if ((response.status_code >= 400) and (response.status_code < 500)):
-        print(f"Error: {response.status_code} - {response.text}")
         response = requests.delete(f"{canvasURL}/courses/{courseId}/assignments/{assignmentId}/overrides/51533", headers=headers, data=data)
-        print(f"Response: {response.status_code} - {response.text}")
+        print(f"Deleted: {response.status_code} - {response.content}")
 
 # Get members in each group
 def getGroupMembers(groupId):
@@ -548,9 +545,9 @@ def getSubmissions(courseId):
             b["id"]            = s["id"]
             b["late"]          = s["late"]
             b["missed"]        = s["missing"]
-            b["missing"]       = s["missing"] if s["missing"] else "done   "
+            b["missing"]       = s["missing"] if s["missing"] or not s["submitted_at"] else "done   "
             b["score"]         = f"{(s.get('score') or 0.0):3.0f}"
-            b["submittedAt"]   = s["submitted_at"].replace("T", " ")[5:11] if s["submitted_at"] else "      "
+            b["submittedAt"]   = (calendar.month_abbr[int(s["submitted_at"][5:7])]  + " " + s["submitted_at"][8:10]) if s["submitted_at"] else "      "
             b["userId"]        = s["user_id"]
             b["workflowState"] = s["workflow_state"]
             b["due_at"]        =    assignment["due_at"]
@@ -648,22 +645,12 @@ def setParams():
     headers = { "Authorization": f"Bearer {byupw}" }
     basePath = f"./cache/{courseId}"
 
-def setCourseId():
-    global courseId
-    global basePath
-
-    courseId = input("Enter Course Id: ")
-    basePath = f"./cache/{courseId}"
-
 def startUp():
     checkFolders      (courseId)
     getStudents       (courseId)       #   _studentList
     getStudentGroups  (courseId)       #   _categories
 
 def renameGroups():
-    if input("This will reset all the data in the cache. Are you sure? (y/n): ") != "y":
-        return
-
     times = [
         "Team 00 Tues 11:00 UTC --  Tues 05:00 Mtn",
         "Team 01 Tues 18:00 UTC --  Tues 12:00 Mtn",
@@ -698,7 +685,7 @@ def renameGroups():
         for group in groups:
             print(f"{group['name']}")
             if first:
-                teamName = "People Dropping the Class",
+                teamName = "People Dropping the Class"
             else:
                 teamName = times[grpNum]
             print(teamName)

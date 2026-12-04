@@ -11,8 +11,6 @@ let canvasURL = process.env.canvasURL;
 console.log("Server started with token:", canvasToken);
 console.log("Server started with canvasURL:", canvasURL);
 
-canvasURL = process.env.canvasURL;
-
 app.get('/test', async (req, res) => {
     res.json({ message: 'Hello, World!' });
 });
@@ -34,12 +32,13 @@ app.get('/api/canvas/*path', async (req, res) => {
     const queryString = new URLSearchParams(req.query).toString();
     const url         = `${canvasURL}/${canvasPath}` + (queryString ? `?${queryString}` : '');
 
-    console.log(url);
+    console.log("Proxying request to:", url);
+
     try {
         const response = await fetch(url, { headers: { Authorization: `Bearer ${canvasToken}` } });
         console.log("Status:", response.status);
         const data = await response.json();
-        console.log("Status:", data);
+        console.log("Data:", data);
         res.status(response.status).json(data);
     } catch (error) {
         res.status(500).json({
@@ -48,4 +47,6 @@ app.get('/api/canvas/*path', async (req, res) => {
     }
 });
 
-app.listen(3000);
+app.listen(3000, () => {
+    console.log('Server running on port 3000');
+});

@@ -1,7 +1,8 @@
-const canvasBaseUrl = "https://byui.instructure.com/api/v1";
+// const canvasBaseUrl = "https://byupw.instructure.com/api/v1";
 
 let allRows = [];
-let baseURL = "http://localhost:3000";
+// let baseURL = "http://localhost:3000";
+canvasBaseUrl = "http://localhost:3000/api/canvas"
 
 function authHeaders(token) {
     return {
@@ -10,7 +11,7 @@ function authHeaders(token) {
 }
 
 async function canvasGet(url, token) {
-    url = "http://localhost:3000/api/canvas/" + url;
+    url = `${canvasBaseUrl}/${url}`;
     console.log("Fetching URL:", url);
 try {
     const response = await fetch(url, {
@@ -37,6 +38,17 @@ async function loadCourseData() {
     const token = document.getElementById("apiToken").value.trim();
     const courseId = document.getElementById("courseId").value.trim();
 
+    fetch("http://localhost:3000/me", { headers: { Authorization: `Bearer ${token}` } })
+    .then(r => r.text())
+    .then(console.log)
+    .catch(console.error);
+
+    fetch("http://localhost:3000/test", { headers: { Authorization: `Bearer ${token}` } })
+    .then(r => r.text())
+    .then(console.log)
+    .catch(console.error);
+
+
     if (!token || !courseId) {
         alert("Token and Course ID are required");
         return;
@@ -44,15 +56,11 @@ async function loadCourseData() {
 
     document.getElementById("loading").style.display = "block";
 
-    fetch(baseURL + "users/self", { headers: { Authorization: `Bearer ${token}` } }
-)
-.then(r => r.text())
-.then(console.log)
-.catch(console.error);
-
     try {
+        const token = document.getElementById("apiToken").value.trim();
+
         const submissions = await canvasGet(
-            `courses/${courseId}/students/submissions?student_ids[]=all&grouped=true&per_page=100`);
+            `courses/${courseId}/students/submissions?student_ids[]=all&grouped=true&per_page=100`, token);
             console.log("Submissions:", submissions);
     //     const students = await canvasGet(
     //         `/courses/${courseId}/users?enrollment_type[]=student&per_page=100`,
@@ -103,14 +111,11 @@ function buildTable(
         if (!student) continue;
 
         for (const submission of studentRecord.submissions) {
-
-            const assignment =
-                assignments.find(a => a.id === submission.assignment_id);
+            const assignment = assignments.find(a => a.id === submission.assignment_id);
 
             if (!assignment) continue;
 
-            const submitted =
-                !!submission.submitted_at;
+            const submitted = !!submission.submitted_at;
 
             let status = "Missing";
 
@@ -120,8 +125,7 @@ function buildTable(
 
             const row = document.createElement("tr");
 
-            row.dataset.status =
-                status.toLowerCase();
+            row.dataset.status = status.toLowerCase();
 
             if (status === "Submitted") {
                 row.classList.add("status-submitted");
@@ -136,34 +140,13 @@ function buildTable(
             }
 
             row.innerHTML = `
-                <td class="student-name">
-                    ${student.name}
-                </td>
-
-                <td>
-                    ${assignment.name}
-                </td>
-
-                <td>
-                    ${submitted ? "✅" : "❌"}
-                </td>
-
-                <td>
-                    ${submission.submitted_at || ""}
-                </td>
-
-                <td>
-                    ${assignment.due_at || ""}
-                </td>
-
-                <td>
-                    ${assignment.lock_at || ""}
-                </td>
-
-                <td>
-                    ${status}
-                </td>
-
+                <td class="student-name"> ${student.name} </td>
+                <td> ${assignment.name} </td>
+                <td> ${submitted ? "✅" : "❌"} </td>
+                <td> ${submission.submitted_at || ""} </td>
+                <td> ${assignment.due_at || ""} </td>
+                <td> ${assignment.lock_at || ""} </td>
+                <td> ${status} </td>
                 <td>
                     <input
                         type="datetime-local"

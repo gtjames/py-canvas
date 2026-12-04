@@ -5,33 +5,40 @@ require('dotenv').config();
 const app = express();
 
 app.use(cors());
-console.log("Server started with token:", process.env.byupw);
-console.log("Server started with canvasURL:", process.env.canvasURL);
 
-canvasURL = process.env.canvasURL;
+let canvasToken = process.env.byupw;
+let canvasURL = process.env.canvasURL;
+console.log("Server started with token:", canvasToken);
+console.log("Server started with canvasURL:", canvasURL);
 
 app.get('/test', async (req, res) => {
     res.json({ message: 'Hello, World!' });
 });
 
+app.get('/me', async (req, res) => {
+
+    let url = `${canvasURL}/users/self`;
+    console.log("Fetching URL:", url);
+
+    const response = await fetch(url, { headers: { Authorization: `Bearer ${canvasToken}` } });
+    const data = await response.json();
+    res.status(response.status).json(data);
+});
+
 app.get('/api/canvas/', async (req, res) => {
+
+    // path will be an array of segments
+    const canvasPath  = req.params[0];
+    const queryString = new URLSearchParams(req.query).toString();
+    const url         = `${canvasURL}/${canvasPath}` + (queryString ? `?${queryString}` : '');
+
+    console.log("Proxying request to:", url);
+
     try {
-        const canvasPath = req.params[0];
-
-        const queryString = new URLSearchParams(req.query).toString();
-
-        const url =
-            `${process.env.CANVAS_URL}/api/v1/${canvasPath}` +
-            (queryString ? `?${queryString}` : '');
-        console.log("Proxying request to:", url);
-        const response = await fetch(url, {
-            headers: {
-                Authorization: `Bearer ${process.env.CANVAS_TOKEN}`
-            }
-        });
-
+        const response = await fetch(url, { headers: { Authorization: `Bearer ${canvasToken}` } });
+        console.log("Status:", response.status);
         const data = await response.json();
-
+        console.log("Data:", data);
         res.status(response.status).json(data);
     } catch (error) {
         res.status(500).json({

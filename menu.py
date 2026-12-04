@@ -1,5 +1,5 @@
 # from  nameGroups import renameGroups
-from  canvas import test, searchStudentByName, setCourseId, startUp, getCourseId, setParams, getStudentList, listAssignments, sendStatusLetters, sendMessage, listTeamMembersByGroup, studentSearch, renameGroups, showAssignmentDates, reset, listAnnouncements
+from  canvas import test, searchStudentByName, startUp, getCourseId, setParams, getStudentList, listAssignments, sendStatusLetters, sendMessage, listTeamMembersByGroup, studentSearch, renameGroups, showAssignmentDates, reset, listAnnouncements
 
 def main():
 
@@ -54,9 +54,6 @@ def main():
 
             case '9':
                 searchStudentByName()
-            case 'change':
-                setCourseId()
-                startUp()
 
             case 'groups':
                 renameGroups()
