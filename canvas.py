@@ -594,7 +594,7 @@ def sendStatusLetters():
                  "How are you doing in the class? It looks like you are struggling: Current Score: ",
                 "\nHere is a list of your missing assignments. You can still turn these in until the end of week four\nDon't forget there is tutoring available for the class.")
 
-def statusLetter(studentScores, lo, hi, unfinishedAssignments, subject, body):
+def statusLetter(studentScores, lo, hi, assignments, subject, body):
     mailList = [ student for student in studentScores   if lo <= float(student['score']) < hi ]
 
     go         = input("(e)mail/not? ")   == "e"
@@ -602,19 +602,19 @@ def statusLetter(studentScores, lo, hi, unfinishedAssignments, subject, body):
 
     # today = datetime.now(timezone.utc)  # Make "today" timezone-aware
     for s in mailList:
-        missed = "\n".join(f"\t{a['title']}" for a in unfinishedAssignments[s["id"]]["submissions"] if a.get("missed")) or ""
+        missed = "\n".join(f"\t{a['title']}" for a in assignments[s["id"]] if a.get("missed")) or ""
 
         # pastAssignments = [a for a in unfinishedAssignments[s["id"]]["submissions"]
         #                    if datetime.fromisoformat(a["dueAt"]) < today and a.get("missed")]
 
-        print(f"{float(s['score']):4.0f} - {s["first"]} {s["last"]} {" dropped" if s["id"] not in unfinishedAssignments else ""}")
+        print(f"{float(s['score']):4.0f} - {s["first"]} {s["last"]} {" dropped" if s["id"] not in assignments else ""}")
 
         if len(missed) == 0:
             continue
         if showMissed:
             print(missed)
         # Check if the student ID is in the unfinishedAssignments dictionary
-        if s["id"] not in unfinishedAssignments or not go:
+        if s["id"] not in assignments or not go:
             continue
 
         sendMessage(courseId, [f"{s["id"]}"],  f"{subject} {s["score"]}",
