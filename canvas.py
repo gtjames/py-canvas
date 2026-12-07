@@ -404,16 +404,16 @@ def getAssignments(courseId):
     if not _assignments:
         _assignmentsById = {}
 
-        tmp1  = getCanvasData(f"/courses/{courseId}/assignments", {"per_page": 100}, "assignments", "course")
+        assignments  = getCanvasData(f"/courses/{courseId}/assignments", {"per_page": 100}, "assignments", "course")
 
-        assignments = cleanupAssignmentData(tmp1)
+        assignments = cleanupAssignmentData(assignments)
         _, _assignments = sortByAttr(assignments, "title")
 
         for assignment in assignments:
             _assignmentsById[assignment.get("id")] = assignment
 
             if assignment["hasOverrides"] and assignment["id"] not in _overrides:
-                overrides = getCanvasData(f"/courses/{courseId}/assignments/{assignment["id"]}/overrides", {"per_page": 100}, f"{assignment["id"]}", "ovr")
+                overrides = getCanvasData(f"/courses/{courseId}/assignments/{assignment["id"]}/overrides", {"per_page": 100}, f"{assignment["id"]}", "ovr", False)
                 # create a list of overrides by override id for easy lookup
                 for ovr in overrides:
                     _allOverridesById[ovr["id"]] = ovr
@@ -530,7 +530,7 @@ def getSubmissions(courseId):
     getAssignments(courseId)        #  this will populate the _assignmentsById dictionary which we need to get the due dates and points for each submission
     if not _submissionsByStudent:
         url = f"/courses/{courseId}/students/submissions"
-        allSubs = getPagedData(url, {"per_page": 100, "student_ids[]": ["all"]}, "submissions", "course")
+        allSubs = getPagedData(url, {"per_page": 100, "student_ids[]": ["all"]}, "submissions", "course", False)
 
         allSubmissions = []
         for s in allSubs:
@@ -597,8 +597,8 @@ def sendStatusLetters():
 def statusLetter(studentScores, lo, hi, assignments, subject, body):
     mailList = [ student for student in studentScores   if lo <= float(student['score']) < hi ]
 
-    go         = input("(e)mail/not? ")   == "e"
-    showMissed = input("Show Missed(y/n)? ") == "y"
+    go         = input("(e)mail/not? ").lower() == "e"
+    showMissed = input("Show Missed(y/n)? ").lower() == "y"
 
     # today = datetime.now(timezone.utc)  # Make "today" timezone-aware
     for s in mailList:

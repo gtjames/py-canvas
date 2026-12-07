@@ -50,14 +50,14 @@ def sendMessage(courseId, studentId, subject, body):
     status = response.json()
     return status
 
-def getPagedData(url, params, fileName, folder):
+def getPagedData(url, params, fileName, folder, useCache=True):
     cacheDir = Path(f"{c.basePath}/{folder}")
     cacheDir.mkdir(parents=True, exist_ok=True)
 
     cacheFile = cacheDir / f"{fileName}.json"
 
     # return cached data if it exists
-    if cacheFile.exists():
+    if useCache and cacheFile.exists():
         return readJSON(fileName, folder)
 
     # otherwise fetch from Canvas
